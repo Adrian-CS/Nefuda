@@ -22,6 +22,10 @@
     "react-dom": "^19.1.0",
     "wouter": "^3.5.0"
   },
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260918.1",
     "@types/react": "^19.1.0",
