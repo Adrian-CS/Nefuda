@@ -29,6 +29,16 @@ export default function Scan() {
   // El código de abajo del manga. No abre la hoja: es un aviso al pie del
   // visor, para que baste con subir el móvil al de arriba sin tocar nada.
   const [priceBarcode, setPriceBarcode] = useState(false);
+
+  // Modo consulta: en una tienda lo normal es encadenar escaneos preguntando
+  // «¿lo tengo?», sin querer dar de alta nada. Se recuerda entre visitas.
+  const [consultOnly, setConsultOnly] = useState(
+    () => localStorage.getItem('nefuda.consulta') === '1'
+  );
+
+  useEffect(() => {
+    localStorage.setItem('nefuda.consulta', consultOnly ? '1' : '0');
+  }, [consultOnly]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -238,6 +248,15 @@ export default function Scan() {
 
       {priceBarcode && <p className="hint hint--block">{t.priceBarcode}</p>}
 
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={consultOnly}
+          onChange={(e) => setConsultOnly(e.target.checked)}
+        />
+        <span>{t.consultOnly}</span>
+      </label>
+
       {/* Siempre disponible: códigos rotos, cajas sin código, o iOS sin permiso. */}
       <form
         className="field"
@@ -376,7 +395,9 @@ export default function Scan() {
                 )}
 
                 {/* La foto se elige aquí pero se sube DESPUÉS del alta: el
-                    endpoint es /api/items/:id/photo y hasta entonces no hay id. */}
+                    endpoint es /api/items/:id/photo y hasta entonces no hay id.
+                    En modo consulta no pinta nada: no se va a dar de alta. */}
+                {!consultOnly && (
                 <div className="sheet-photo">
                   {photoUrl ? (
                     <img className="item-thumb" src={photoUrl} alt="" />
@@ -394,6 +415,7 @@ export default function Scan() {
                     />
                   </label>
                 </div>
+                )}
 
                 {/* Dos líneas, siempre las dos, aunque una esté vacía: Yahoo y
                     Rakuten dan precio de tienda nueva; 駿河屋 y ブックオフ, de
@@ -428,6 +450,12 @@ export default function Scan() {
                   </div>
                 ))}
 
+                {consultOnly ? (
+                  <button type="button" className="button button--primary" onClick={reset}>
+                    {t.scanNext}
+                  </button>
+                ) : (
+                  <>
                 <div className="chips">
                   {vocab?.categories.map((c) => (
                     <button
@@ -495,6 +523,8 @@ export default function Scan() {
                 >
                   {t.watch}
                 </button>
+                  </>
+                )}
               </>
             )}
           </section>

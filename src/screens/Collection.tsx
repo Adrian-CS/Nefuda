@@ -3,6 +3,11 @@ import { Link } from 'wouter';
 import { api, type CollectionItem, type Vocab, type VocabRow } from '../lib/api';
 import { useI18n, yen, type Lang } from '../i18n';
 import { IconScan, IconSettings } from '../icons';
+import { seriesOf } from '../lib/series';
+
+/** Lista, cuadrícula o series. Se recuerda: cada quien mira la suya de un modo. */
+type View = 'list' | 'grid' | 'series';
+const VIEW_KEY = 'nefuda.view';
 
 /** Nombre de una fila de vocabulario en el idioma activo. */
 /**
@@ -19,6 +24,15 @@ export default function Collection() {
   const [vocab, setVocab] = useState<Vocab | null>(null);
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [statusId, setStatusId] = useState<number | null>(null);
+  const [view, setView] = useState<View>(() => {
+    const saved = localStorage.getItem(VIEW_KEY);
+    return saved === 'grid' || saved === 'series' ? saved : 'list';
+  });
+
+  useEffect(() => {
+    localStorage.setItem(VIEW_KEY, view);
+  }, [view]);
 
   useEffect(() => {
     Promise.all([api.collection(), api.vocab()])
@@ -50,10 +64,48 @@ export default function Collection() {
     const q = query.trim().toLowerCase();
     return (items ?? []).filter((i) => {
       if (categoryId !== null && i.category_id !== categoryId) return false;
+      if (statusId !== null && i.status_id !== statusId) return false;
       if (!q) return true;
       return i.name.toLowerCase().includes(q) || (i.jan ?? '').includes(q);
     });
-  }, [items, query, categoryId]);
+  }, [items, query, categoryId, statusId]);
+
+  /**
+   * Agrupado por serie, con los huecos.
+   *
+   * Los huecos se buscan ENTRE el tomo más bajo y el más alto que tienes, no
+   * desde el 1: la app sabe lo que tienes, no cuántos tomos publicaron. Si solo
+   * tienes el 24, decir que te faltan 23 sería inventarse la longitud de la
+   * serie. Con el 13 y el 15, el 14 sí es un hueco de verdad.
+   */
+  const grouped = useMemo(() => {
+    const groups = new Map<string, Map<number, CollectionItem>>();
+    const loose: CollectionItem[] = [];
+
+    for (const item of visible) {
+      const guess = seriesOf(item.name, item);
+      if (!guess || !guess.volume) {
+        loose.push(item);
+        continue;
+      }
+      const vols = groups.get(guess.series) ?? new Map<number, CollectionItem>();
+      vols.set(guess.volume, item);
+      groups.set(guess.series, vols);
+    }
+
+    const series = [...groups.entries()]
+      .map(([name, vols]) => {
+        const nums = [...vols.keys()].sort((a, b) => a - b);
+        const run: { n: number; item: CollectionItem | null }[] = [];
+        for (let n = nums[0]; n <= nums[nums.length - 1]; n++) {
+          run.push({ n, item: vols.get(n) ?? null });
+        }
+        return { name, run, have: nums.length, gaps: run.filter((v) => !v.item).map((v) => v.n) };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, lang === 'ja' ? 'ja' : undefined));
+
+    return { series, loose };
+  }, [visible, lang]);
 
   if (items === null) return <div className="screen" aria-busy="true" />;
 
@@ -119,6 +171,133 @@ export default function Collection() {
         ))}
       </div>
 
+      {/* Estados: 'deseado' y 'pedido' son justo el «qué NO tengo», y hasta
+          ahora no había forma de verlos solos. */}
+      <div className="chips">
+        <button
+          type="button"
+          className={statusId === null ? 'chip chip--on' : 'chip'}
+          onClick={() => setStatusId(null)}
+        >
+          {t.all}
+        </button>
+        {vocab?.statuses.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={statusId === s.id ? 'chip chip--on' : 'chip'}
+            onClick={() => setStatusId(s.id)}
+          >
+            {label(s, lang)}
+          </button>
+        ))}
+      </div>
+
+      <div className="viewbar" role="group" aria-label={t.view}>
+        {([
+          ['list', t.viewList],
+          ['grid', t.viewGrid],
+          ['series', t.viewSeries],
+        ] as const).map(([id, name]) => (
+          <button
+            key={id}
+            type="button"
+            className={view === id ? 'viewbar-btn viewbar-btn--on' : 'viewbar-btn'}
+            aria-pressed={view === id}
+            onClick={() => setView(id)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
+      {/* Cuadrícula: la foto manda y el texto estorba. Es lo que hacía bien la
+          galería del móvil y lo único que esta app no tenía. */}
+      {view === 'grid' && (
+        <ul className="grid">
+          {visible.map((item) => (
+            <li key={item.id}>
+              <Link href={`/item/${item.id}`} className="card">
+                {item.photo_key ? (
+                  <img
+                    className="card-img"
+                    src={`/api/photo/${encodeURIComponent(item.photo_key)}`}
+                    alt=""
+                    loading="lazy"
+                  />
+                ) : item.image_url ? (
+                  <img className="card-img" src={item.image_url} alt="" loading="lazy" />
+                ) : (
+                  <div className="card-img card-img--empty" />
+                )}
+                <span className="card-name">{item.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {view === 'series' && (
+        <div className="series">
+          {grouped.series.map((s) => (
+            <section className="serie" key={s.name}>
+              {/* El nombre sale del título de la tienda y no se traduce. */}
+              <h2 className="serie-name">{s.name}</h2>
+              <p className="serie-meta">
+                {s.have} ·{' '}
+                {s.gaps.length > 0 ? `${t.gaps}: ${s.gaps.join(', ')}` : t.noGaps}
+              </p>
+              <div className="serie-vols">
+                {s.run.map(({ n, item }) =>
+                  item ? (
+                    <Link key={n} href={`/item/${item.id}`} className="vol">
+                      {n}
+                    </Link>
+                  ) : (
+                    <span key={n} className="vol vol--gap" title={t.gaps}>
+                      {n}
+                    </span>
+                  )
+                )}
+              </div>
+            </section>
+          ))}
+
+          {/* Lo que no es una serie numerada: figuras, discos, sueltos. */}
+          {grouped.loose.length > 0 && (
+            <section className="serie">
+              <h2 className="serie-name">{t.looseItems}</h2>
+              <ul className="items">
+                {grouped.loose.map((item) => (
+                  <li key={item.id}>
+                    <Link href={`/item/${item.id}`} className="item">
+              {/* La tuya primero: reconoces antes tu estantería que la foto de
+                          catálogo de la tienda, que es justo el problema de la galería. */}
+                      {item.photo_key ? (
+                        <img
+                          className="item-thumb"
+                          src={`/api/photo/${encodeURIComponent(item.photo_key)}`}
+                          alt=""
+                          loading="lazy"
+                        />
+                      ) : item.image_url ? (
+                        <img className="item-thumb" src={item.image_url} alt="" loading="lazy" />
+                      ) : (
+                        <div className="item-thumb item-thumb--empty" />
+                      )}
+                      <div className="item-body">
+                        <span className="item-name">{item.name}</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+
+      {view === 'list' && (
       <ul className="items">
         {visible.map((item) => (
           <li key={item.id}>
@@ -151,6 +330,7 @@ export default function Collection() {
           </li>
         ))}
       </ul>
+      )}
 
       <nav className="tabbar">
         <Link href="/" className="tab tab--on">{t.navCollection}</Link>

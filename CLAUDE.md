@@ -10,6 +10,12 @@ uso privado, restricción dura: **todo dentro del plan gratuito y dentro de la l
 Sustituye unas notas de móvil donde se apuntaban nombre y precio a mano. Lo que aporta:
 buscador, fotos, histórico de precios y aviso cuando algo baja de un precio objetivo.
 
+**Son dos usos, y el segundo pesa tanto como el primero.** Seguir precios, sí, pero sobre
+todo saber **qué tienes y qué no** sin rebuscar en la galería del móvil, que es lo que se
+hacía antes. De ahí vienen: el aviso de «ya lo tienes» al escanear, la vista de fotos, la
+agrupación por series con sus huecos y los estados `wishlist` y `ordered`. Cualquier
+función nueva debería servir a uno de los dos usos; si no sirve a ninguno, sobra.
+
 **No es** una tienda, ni un comparador público, ni una app con funciones sociales. Son dos
 personas con colecciones separadas que no se ven entre ellas.
 
@@ -162,10 +168,12 @@ el escaneo por JAN da precio de nuevo y de segunda mano, y las fotos suben a R2.
 
 ### Lo siguiente
 
-1. La fila de cada artículo en la colección sigue enseñando `best_price`, que es precio de
+1. La vista de series no sabe cuántos tomos tiene la serie de verdad, así que no puede
+   decir «te falta el último». Habría que sacarlo de alguna API, y no está claro cuál.
+2. La fila de cada artículo en la colección sigue enseñando `best_price`, que es precio de
    tienda, mientras la cabecera ya suma lo pagado. No está mal, son cosas distintas, pero
    conviene mirar si se entiende.
-2. Vigilar en `wrangler tail` la línea `cron: N productos de M`. Si M se dispara por
+3. Vigilar en `wrangler tail` la línea `cron: N productos de M`. Si M se dispara por
    encima de lo que cubre una tanda diaria, tocará añadir horas a `crons`.
 
 ---
@@ -189,6 +197,29 @@ Radios: 14px tarjetas, 12px campos, 999px pastillas. Diana táctil mínima 44px.
 Móvil primero, 390×844 de referencia. El botón de escanear va en el centro de la barra
 inferior: es la acción que sustituye a las notas. Los `input` van a 16px porque por debajo
 iOS hace zoom al enfocarlos.
+
+---
+
+## Inventario: qué tengo y qué no
+
+- **El escáner contesta primero «¿esto ya lo tengo?».** `/api/lookup` devuelve `owned`, y
+  la hoja lo pinta ARRIBA del precio: de pie en una tienda esa es la pregunta. Esa consulta
+  lleva `user_id`, porque el catálogo es común: que lo tenga la otra persona no cuenta.
+- **La colección tiene tres vistas** (`lista`, `fotos`, `series`), recordadas en
+  `localStorage`. La de fotos es el sustituto de la galería; la de series es lo que una
+  galería no puede hacer.
+- **Serie y tomo NO se guardan: se deducen del nombre al pintar** (`src/lib/series.ts`).
+  En `product_series` vive solo lo corregido a mano. Así no hay que rellenar nada de lo
+  que ya está dado de alta, y afinar la heurística mejora toda la colección sin migrar un
+  dato. La regla al escribirla: **fallar en detectar es seguro, detectar mal no lo es.**
+- **Los huecos se buscan ENTRE el tomo más bajo y el más alto que tienes, no desde el 1.**
+  La app sabe lo que tienes, no cuántos tomos publicaron. Si solo tienes el 24, decir que
+  te faltan 23 sería inventarse la longitud de la serie.
+- **`wishlist` y `ordered` son el «qué no tengo»** y ya estaban en `statuses`: no suman al
+  valor pero sí se les vigila el precio. El filtro por estado de la colección es lo que
+  los hace visibles.
+- **El modo «solo consultar» del escáner** encadena escaneos sin ofrecer alta: enseña
+  producto, si lo tienes y los precios, y pasa al siguiente.
 
 ---
 

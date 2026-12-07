@@ -405,6 +405,9 @@ async function listCollection(userId: string, env: Env) {
        ui.id, ui.product_id, ui.category_id, ui.status_id, ui.condition_id,
        ui.paid_price, ui.paid_on, ui.paid_shop_id, ui.target_price, ui.photo_key, ui.note,
        p.jan, p.name, p.maker, p.image_url,
+       -- NULL salvo que alguien lo haya corregido: lo normal es deducirlo del
+       -- nombre al pintar, así no hay que rellenar lo que ya está dado de alta.
+       ps.series, ps.volume,
        (SELECT MIN(lp.price) FROM latest_prices lp
          WHERE lp.product_id = ui.product_id AND lp.condition_id = ui.condition_id) AS best_price,
        (SELECT MIN(lp.price) FROM latest_prices lp
@@ -412,7 +415,8 @@ async function listCollection(userId: string, env: Env) {
          WHERE lp.product_id = ui.product_id
            AND c.owner_id IS NULL AND c.slug = 'new') AS retail_price
      FROM user_items ui
-     JOIN products p ON p.id = ui.product_id
+     JOIN products p        ON p.id = ui.product_id
+     LEFT JOIN product_series ps ON ps.product_id = ui.product_id
      WHERE ui.user_id = ?1
      ORDER BY ui.created_at DESC`
   )
@@ -568,6 +572,7 @@ async function getItem(userId: string, itemId: string, env: Env) {
        ui.paid_price, ui.paid_on, ui.paid_shop_id, ui.sold_price, ui.sold_on,
        ui.target_price, ui.photo_key, ui.note, ui.created_at,
        p.jan, p.name, p.maker, p.api_category, p.image_url,
+       ps.series, ps.volume,
        (SELECT MIN(lp.price) FROM latest_prices lp
          WHERE lp.product_id = ui.product_id AND lp.condition_id = ui.condition_id) AS best_price,
        (SELECT MIN(lp.price) FROM latest_prices lp
@@ -575,7 +580,8 @@ async function getItem(userId: string, itemId: string, env: Env) {
          WHERE lp.product_id = ui.product_id
            AND c.owner_id IS NULL AND c.slug = 'new') AS retail_price
      FROM user_items ui
-     JOIN products p ON p.id = ui.product_id
+     JOIN products p        ON p.id = ui.product_id
+     LEFT JOIN product_series ps ON ps.product_id = ui.product_id
      WHERE ui.id = ?1 AND ui.user_id = ?2`
   )
     .bind(itemId, userId)
@@ -706,6 +712,38 @@ async function deleteItem(userId: string, itemId: string, env: Env) {
   // Las flags y el historial de avisos se van solos por ON DELETE CASCADE.
   // Los price_points NO: son del catálogo común y le sirven al siguiente.
   return { ok: true };
+}
+
+/**
+ * Corrige a mano la serie y el tomo de un producto. Vaciar la serie borra la
+ * corrección y devuelve el mando a lo que se deduce del nombre.
+ */
+async function putSeries(productId: string, body: any, env: Env) {
+  const exists = await env.DB.prepare(`SELECT id FROM products WHERE id = ?1`)
+    .bind(productId)
+    .first();
+  if (!exists) return { error: 'no encontrado' };
+
+  const name = typeof body?.series === 'string' ? body.series.trim().slice(0, 120) : '';
+
+  if (name === '') {
+    await env.DB.prepare(`DELETE FROM product_series WHERE product_id = ?1`)
+      .bind(productId)
+      .run();
+    return { ok: true, series: null, volume: null };
+  }
+
+  const raw = Math.trunc(Number(body?.volume));
+  const volume = Number.isFinite(raw) && raw > 0 && raw < 1000 ? raw : null;
+
+  await env.DB.prepare(
+    `INSERT INTO product_series (product_id, series, volume) VALUES (?1, ?2, ?3)
+     ON CONFLICT (product_id) DO UPDATE SET series = excluded.series, volume = excluded.volume`
+  )
+    .bind(productId, name, volume)
+    .run();
+
+  return { ok: true, series: name, volume };
 }
 
 /**
@@ -962,6 +1000,14 @@ export default {
         if (!made) return json({ error: 'no se pudo crear' }, 500);
         if (made.error) return json(made, 400);
         return json(made.product, made.created ? 201 : 200);
+      }
+
+      // La serie es del catálogo COMÚN, no de tu ejemplar: corregirla la
+      // arregla para los dos, igual que el nombre del producto.
+      const series = path.match(/^\/api\/products\/(\d+)\/series$/);
+      if (request.method === 'PUT' && series) {
+        const done = await putSeries(series[1], await request.json(), env);
+        return done.error ? json(done, 400) : json(done);
       }
 
       if (request.method === 'GET' && path === '/api/alerts') {

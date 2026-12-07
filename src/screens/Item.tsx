@@ -9,6 +9,7 @@ import {
 } from '../lib/api';
 import { useI18n, yen, type Lang } from '../i18n';
 import { label } from './Collection';
+import { seriesOf } from '../lib/series';
 import { IconClose } from '../icons';
 
 /** Un punto de la gráfica: un día, el precio más bajo de ese día. */
@@ -115,6 +116,12 @@ export default function Item() {
   const [manualPrice, setManualPrice] = useState('');
   const [manualUrl, setManualUrl] = useState('');
 
+  // Serie y tomo. Lo que se enseña es lo corregido a mano si lo hay, y si no
+  // lo que se deduce del nombre: así el campo llega relleno y solo se toca
+  // cuando la heurística se equivoca.
+  const [seriesName, setSeriesName] = useState('');
+  const [volumeStr, setVolumeStr] = useState('');
+
   function fill(fresh: ItemDetail) {
     setItem(fresh);
     setStatusId(fresh.status_id);
@@ -125,6 +132,27 @@ export default function Item() {
     setNote(fresh.note ?? '');
     setFlagIds(fresh.flag_ids);
     setManualCondition((current) => current ?? fresh.condition_id);
+
+    const guess = seriesOf(fresh.name, fresh);
+    setSeriesName(guess?.series ?? '');
+    setVolumeStr(guess?.volume ? String(guess.volume) : '');
+  }
+
+  /** La serie es del catálogo común: corregirla la arregla para los dos. */
+  async function saveSeries(item: ItemDetail) {
+    setSaving(true);
+    setError(null);
+    try {
+      await api.putSeries(item.product_id, {
+        series: seriesName.trim(),
+        volume: volumeStr ? Number(volumeStr) : null,
+      });
+      fill(await api.item(item.id));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   useEffect(() => {
@@ -350,6 +378,39 @@ export default function Item() {
         ) : (
           <p className="hint">{t.historyEmpty}</p>
         )}
+      </section>
+
+      {/* Agrupar por serie es lo que convierte esto en un inventario: sin el
+          número de tomo no se puede saber que te falta el 14. */}
+      <section className="card">
+        <h2 className="card-title">{t.series}</h2>
+        <div className="field-grid">
+          <label className="field">
+            <span className="field-label">{t.series}</span>
+            <input
+              type="text"
+              value={seriesName}
+              onChange={(e) => setSeriesName(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">{t.volume}</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={volumeStr}
+              onChange={(e) => setVolumeStr(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+        </div>
+        <button
+          type="button"
+          className="button button--quiet"
+          disabled={saving}
+          onClick={() => saveSeries(item)}
+        >
+          {t.save}
+        </button>
       </section>
 
       {/* Mercari no tiene API que consultar y su scraping está prohibido: la
