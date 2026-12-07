@@ -332,7 +332,12 @@ async function savePrices(env: Env, productId: number, prices: ShopPrice[]) {
 
 // ---------------------------------------------------------------- rutas
 
-async function lookupJan(jan: string, env: Env) {
+/**
+ * `userId` no es opcional por capricho: la pregunta que de verdad se hace en
+ * una tienda no es «cuánto cuesta» sino «¿esto ya lo tengo?». Sin esto la hoja
+ * del escáner ofrece añadir un ejemplar que ya está en la estantería.
+ */
+async function lookupJan(jan: string, userId: string, env: Env) {
   const [yahoo, rakuten] = await Promise.all([yahooByJan(jan, env), rakutenByJan(jan, env)]);
   const found = [...(yahoo ? [yahoo] : []), ...rakuten];
 
@@ -365,8 +370,18 @@ async function lookupJan(jan: string, env: Env) {
     `lookup ${jan}: ${found.map((p) => `${p.shopSlug}/${p.conditionSlug}=${p.price}`).join(' ') || '(nada)'}`
   );
 
+  // El catálogo es común a las dos cuentas, así que esto SÍ va por usuario.
+  const owned = await env.DB.prepare(
+    `SELECT ui.id, ui.status_id, ui.condition_id, ui.paid_price, ui.paid_on, ui.created_at
+     FROM user_items ui
+     WHERE ui.product_id = ?1 AND ui.user_id = ?2`
+  )
+    .bind(product.id, userId)
+    .first<any>();
+
   return {
     product,
+    owned: owned ?? null,
     // El grado viaja con cada precio: la pantalla pinta «nuevo en tienda» y
     // «segunda mano» en líneas distintas sin tener que adivinar cuál es cuál.
     prices: found
@@ -889,7 +904,7 @@ export default {
         // isLookupableJan descarta también el código de precio del manga: un
         // cliente viejo o una llamada a mano no van a gastar cuota de Yahoo.
         if (!jan || !isLookupableJan(jan)) return json({ error: 'JAN inválido' }, 400);
-        const hit = await lookupJan(jan, env);
+        const hit = await lookupJan(jan, userId, env);
         return hit ? json(hit) : json({ error: 'no encontrado' }, 404);
       }
 

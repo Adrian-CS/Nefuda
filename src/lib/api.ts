@@ -92,8 +92,19 @@ export interface Product {
   image_url: string | null;
 }
 
+/** Lo que ya tienes de ese producto, si lo tienes. Null si es nuevo para ti. */
+export interface OwnedBrief {
+  id: number;
+  status_id: number;
+  condition_id: number;
+  paid_price: number | null;
+  paid_on: string | null;
+  created_at: string;
+}
+
 export interface LookupResult {
   product: Product;
+  owned: OwnedBrief | null;
   /** `condition` separa «nuevo en tienda» de «segunda mano»: nunca se funden. */
   prices: { shop: string; condition: string; price: number; url: string | null }[];
 }
