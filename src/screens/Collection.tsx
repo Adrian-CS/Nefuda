@@ -123,7 +123,16 @@ export default function Collection() {
         {visible.map((item) => (
           <li key={item.id}>
             <Link href={`/item/${item.id}`} className="item">
-              {item.image_url ? (
+              {/* La tuya primero: reconoces antes tu estantería que la foto de
+                  catálogo de la tienda, que es justo el problema de la galería. */}
+              {item.photo_key ? (
+                <img
+                  className="item-thumb"
+                  src={`/api/photo/${encodeURIComponent(item.photo_key)}`}
+                  alt=""
+                  loading="lazy"
+                />
+              ) : item.image_url ? (
                 <img className="item-thumb" src={item.image_url} alt="" loading="lazy" />
               ) : (
                 <div className="item-thumb item-thumb--empty" />

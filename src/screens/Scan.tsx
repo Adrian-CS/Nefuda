@@ -162,7 +162,8 @@ export default function Scan() {
       });
       setNotFound(false);
       setByHand(false);
-      setHit({ product, prices: [] });
+      // Recién dado de alta a mano: por definición todavía no es tuyo.
+      setHit({ product, owned: null, prices: [] });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -352,6 +353,27 @@ export default function Scan() {
                     </span>
                   </div>
                 </div>
+
+                {/* Lo primero que se mira en una tienda no es el precio sino si
+                    ya está en la estantería. Por eso va aquí arriba y no abajo. */}
+                {hit.owned && (
+                  <Link href={`/item/${hit.owned.id}`} className="owned">
+                    <span className="owned-title">{t.alreadyOwned}</span>
+                    <span className="owned-meta">
+                      {[
+                        vocab?.statuses.find((s) => s.id === hit.owned!.status_id),
+                        vocab?.conditions.find((c) => c.id === hit.owned!.condition_id),
+                      ]
+                        .filter(Boolean)
+                        .map((row) => label(row!, lang))
+                        .join(' · ')}
+                      {hit.owned.paid_price !== null
+                        ? ` · ${t.paid} ${yen(hit.owned.paid_price, lang)}`
+                        : ''}
+                    </span>
+                    <span className="owned-link">{t.seeInCollection} →</span>
+                  </Link>
+                )}
 
                 {/* La foto se elige aquí pero se sube DESPUÉS del alta: el
                     endpoint es /api/items/:id/photo y hasta entonces no hay id. */}

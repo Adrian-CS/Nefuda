@@ -484,6 +484,36 @@ body {
 
 /* Como .item-photo pero dentro de la hoja: miniatura y botón en fila, para no
    comerse el alto que necesitan los campos del alta. */
+/* «Ya lo tienes»: tiene que ganar la mirada por encima del precio. Verde de
+   --up porque es buena noticia, no un error. */
+.owned {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--up-bg);
+  border: 1px solid var(--up);
+  text-decoration: none;
+}
+
+.owned-title {
+  font-family: 'Instrument Serif', serif;
+  font-size: 20px;
+  color: var(--up);
+}
+
+.owned-meta {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.owned-link {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--up);
+}
+
 .sheet-photo {
   display: flex;
   align-items: center;
