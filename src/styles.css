@@ -627,6 +627,131 @@ body {
   justify-content: center;
 }
 
+/* --- vistas de la colección -------------------------------------------- */
+
+.viewbar {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.viewbar-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+}
+
+.viewbar-btn--on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+/* Cuadrícula: la foto manda. Tres por fila entran bien en 390 px. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.card-img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: var(--radius-card);
+  background: var(--thumb);
+  border: 1px solid var(--line);
+}
+
+.card-img--empty {
+  display: block;
+}
+
+.card-name {
+  font-size: 12px;
+  line-height: 1.3;
+  /* Dos líneas y corta: los nombres japoneses de tienda son larguísimos. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* --- series ------------------------------------------------------------- */
+
+.series {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.serie-name {
+  margin: 0;
+  font-family: 'Instrument Serif', serif;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.serie-meta {
+  margin: 2px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.serie-vols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* El tomo que tienes se puede tocar; el hueco no, y se ve que no está. */
+.vol {
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.vol--gap {
+  border-style: dashed;
+  border-color: var(--accent);
+  background: var(--down-bg);
+  color: var(--accent);
+}
+
+/* --- interruptor -------------------------------------------------------- */
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+
 .chips--wrap {
   flex-wrap: wrap;
   overflow: visible;

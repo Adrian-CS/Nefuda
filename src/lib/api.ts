@@ -57,6 +57,9 @@ export interface CollectionItem {
   /** Precio de tienda, producto nuevo. Va aparte a propósito: son dos líneas. */
   retail_price: number | null;
   photo_key: string | null;
+  /** Solo si alguien lo corrigió; si no, se deduce del nombre con `seriesOf`. */
+  series: string | null;
+  volume: number | null;
 }
 
 /** Un precio por grado: lo que permite pintar «nuevo» y «usado» por separado. */
@@ -259,6 +262,13 @@ export const api = {
     itemId: number,
     body: { shop_id: number; condition_id: number; price: number; url?: string | null; seen_on?: string }
   ) => call<{ ok: true }>(`/api/items/${itemId}/price`, { method: 'POST', body: JSON.stringify(body) }),
+
+  /** Serie corregida a mano. Mandar `series: ''` borra la corrección. */
+  putSeries: (productId: number, body: { series: string; volume: number | null }) =>
+    call<{ ok: true; series: string | null; volume: number | null }>(
+      `/api/products/${productId}/series`,
+      { method: 'PUT', body: JSON.stringify(body) }
+    ),
 
   alerts: () => call<AlertsPayload>('/api/alerts'),
 

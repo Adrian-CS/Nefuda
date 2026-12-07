@@ -234,6 +234,20 @@ CREATE INDEX IF NOT EXISTS idx_alert_log_item
 
 -- Productos que el cron debe consultar: los que alguien sigue con un estado
 -- marcado como track_price. Un estado nuevo tuyo entra aquí solo si lo pides.
+-- Serie y tomo CORREGIDOS a mano. Solo vive aquí lo que alguien arregló: lo
+-- normal es que la serie se deduzca del nombre al pintar (src/lib/series.ts).
+-- Así no hay nada que rellenar para lo que ya está dado de alta, y afinar la
+-- heurística mejora la colección entera sin tocar un solo dato.
+--
+-- Va en el catálogo común, sin user_id: el tomo 24 de una serie lo es para los
+-- dos. Tabla aparte, como product_checks, porque el esquema se reejecuta entero
+-- y SQLite no tiene `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.
+CREATE TABLE IF NOT EXISTS product_series (
+  product_id INTEGER PRIMARY KEY REFERENCES products (id) ON DELETE CASCADE,
+  series     TEXT,
+  volume     INTEGER
+);
+
 -- Cuándo se miró por última vez cada producto, pase lo que pase: aunque no
 -- devolviera precio. Es lo que permite al cron repartir la tanda entre
 -- ejecuciones sin que los que nunca dan precio acaparen el turno.
